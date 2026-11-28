@@ -1,0 +1,15 @@
+{
+  "scope": "x_1738935_my_first",
+  "scopeId": "a391a0a8d63943849c980f1e4a088879",
+  "name": "My First App",
+  "metadataDir": "src/plugin-xmls",
+  "appOutputDir": "dist-metadata/app",
+  "packageSourceCodeOnInstance": true,
+  "staticContent": {
+    "assets": {
+      "./public/**": {
+        "publicPath": "[$config.aiux.basename]/public"
+      }
+    }
+  }
+}

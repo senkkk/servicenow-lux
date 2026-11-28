@@ -1,0 +1,14 @@
+{
+  "name": "My First App",
+  "projectId": "x_1738935_my_first_my_first_app",
+  "basename": "my-first-app",
+  "srcDir": "src/lux",
+  "landing": "/home",
+  "createAnalyticsApp": true,
+  "development": {
+    "token": ""
+  },
+  "build": {
+    "exclude": ["**/*.test.js", "**/test/**"]
+  }
+}
