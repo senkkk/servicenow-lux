@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lux の Incident Producer widget における標準機能と独自実装の技術メモ">
+  <title>Incident Producer widget 技術メモ | My First App</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172b4d;
+      --muted: #52627a;
+      --line: #d9e1ec;
+      --paper: #fff;
+      --canvas: #f3f6fa;
+      --blue: #1769aa;
+      --blue-soft: #eaf4fc;
+      --green: #176b52;
+      --green-soft: #e8f5ef;
+      --amber: #805400;
+      --amber-soft: #fff5dd;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); line-height: 1.7; }
+    a { color: var(--blue); text-underline-offset: .18em; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { overflow-wrap: anywhere; }
+    .hero { padding: 3.5rem max(1.25rem, calc((100% - 1080px) / 2)); color: white; background: #153a63; }
+    .hero p { max-width: 760px; margin: .8rem 0 0; color: #e1edf8; }
+    .eyebrow { margin: 0; font-size: .82rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { max-width: 900px; margin: .55rem 0 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.2; }
+    main { width: min(1080px, calc(100% - 2rem)); margin: 2rem auto 4rem; }
+    section, .summary { margin: 1.25rem 0; padding: clamp(1.1rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: 0 4px 16px #173a6310; }
+    h2 { margin: 0 0 1rem; font-size: 1.55rem; line-height: 1.35; }
+    h3 { margin: 1.35rem 0 .45rem; font-size: 1.08rem; }
+    p { margin: .55rem 0; }
+    .lead { color: var(--muted); font-size: 1.08rem; }
+    .badge { display: inline-block; padding: .12rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 700; vertical-align: .08em; }
+    .standard { color: #124d7b; background: var(--blue-soft); }
+    .custom { color: #125740; background: var(--green-soft); }
+    .note { padding: .8rem 1rem; border-left: 4px solid #d49a23; border-radius: 4px; color: #59420e; background: var(--amber-soft); }
+    .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: .65rem; margin: 1.3rem 0; align-items: stretch; }
+    .flow div { position: relative; padding: .9rem; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe; }
+    .flow div:not(:last-child)::after { content: "→"; position: absolute; z-index: 1; top: 50%; right: -.72rem; width: .8rem; color: var(--blue); font-weight: 800; transform: translateY(-50%); }
+    .flow strong { display: block; margin-bottom: .3rem; }
+    .flow small { display: block; color: var(--muted); line-height: 1.5; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { width: 20%; color: #31445e; background: #f7f9fc; }
+    td:nth-child(2), td:nth-child(3) { width: 40%; }
+    ul, ol { padding-left: 1.35rem; }
+    li { margin: .35rem 0; }
+    pre { overflow-x: auto; margin: .8rem 0; padding: 1rem; border-radius: 9px; color: #e9f1fa; background: #172b42; font-size: .9rem; line-height: 1.55; }
+    .file-list li { overflow-wrap: anywhere; }
+    footer { padding: 1rem; color: var(--muted); text-align: center; font-size: .9rem; }
+    @media (max-width: 760px) {
+      .flow { grid-template-columns: 1fr; }
+      .flow div:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -.9rem; transform: translateX(50%); }
+      table, tbody, tr, th, td { display: block; width: 100%; }
+      tr { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+      th { padding: .35rem .6rem; }
+      td { padding: .4rem .6rem; border: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">My First App · Lux 技術メモ</p>
+    <h1>Incident Producer widget<br>標準機能と独自実装</h1>
+    <p>ポータル標準の単一フォームではなく、Lux の独自 Widget で段階入力から Incident 作成までをつなぐ構成を記録します。中心となる実装は <code>index.js</code> と <code>server-script.js</code> です。</p>
+  </header>
+
+  <main>
+    <div class="summary">
+      <p class="lead">この Widget は、標準の AIUX Widget 基盤と入力コントロールを使い、入力フローと Incident 作成処理をアプリ側で組み立てています。</p>
+      <p><span class="badge standard">標準</span> Widget のライフサイクル、サーバー呼び出しの仕組み、入力コントロールなど。<br>
+         <span class="badge custom">独自</span> 3 ステップの進行、各段階の検証・確認、Incident フィールドへのマッピングと保存処理。</p>
+    </div>
+
+    <section aria-labelledby="architecture">
+      <h2 id="architecture">全体のデータフロー</h2>
+      <div class="flow" aria-label="ユーザーから Incident 保存までの処理">
+        <div><strong>1. 入力</strong><small>Widget が標準 AIUX 入力コントロールを表示</small></div>
+        <div><strong>2. ステップ制御</strong><small><code>index.js</code> が値と画面遷移を管理</small></div>
+        <div><strong>3. サーバー呼び出し</strong><small><code>this.server.get()</code> で action と入力値を渡す</small></div>
+        <div><strong>4. Incident 作成</strong><small><code>server-script.js</code> が検証し、権限を確認して insert</small></div>
+        <div><strong>5. 結果表示</strong><small>成功時は番号を表示し、入力状態をリセット</small></div>
+      </div>
+      <p>利用者は Incidents から新規作成ページを開きます。ページは Widget を配置する役割を持ち、ウィザードの状態管理は Widget 自身が担当します。</p>
+      <ul>
+        <li><a href="../src/lux/pages/incidents/page.js">Incidents ページ</a> — 新規作成への導線</li>
+        <li><a href="../src/lux/pages/incidents/new/page.js">新規作成ページ</a> — Incident Producer Widget を配置</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="boundary">
+      <h2 id="boundary">標準機能と独自実装の境界</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">領域</th><th scope="col">標準機能を利用</th><th scope="col">このアプリの独自実装</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Widget 基盤</th><td><code>AIUXWidgetElement</code>、デコレーター、Widget の server script 接続</td><td>Incident Producer としての名前・説明・アクセス設定、および画面全体の構成</td></tr>
+            <tr><th scope="row">入力部品</th><td><code>aiux-control-input</code> と <code>aiux-control-textarea</code>、それぞれの値変更イベント</td><td>入力値の保持、ステップ間の引き継ぎ、レビューへの表示</td></tr>
+            <tr><th scope="row">段階入力</th><td>標準フォームのフィールド表示やコントロール</td><td>「内容」「詳細」「確認」の 3 ステップ、進捗表示、戻る・続ける操作、ステップ遷移時のフォーカス移動</td></tr>
+            <tr><th scope="row">検証と送信 UX</th><td>AIUX のコンポーネント基盤、Tailwind / DaisyUI のスタイル基盤</td><td>次へ進む前の必須チェック、送信中・エラー・成功状態、Incident 番号の表示、成功後のリセット</td></tr>
+            <tr><th scope="row">レコード作成</th><td>ServiceNow の <code>GlideRecordSecure</code> とテーブル ACL による権限評価</td><td>受信 action、値のサーバー側検証、Incident フィールドへの設定、現在ユーザーの caller 設定、結果形式</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note"><code>aiux-control-input</code> などの標準コントロールは入力 UI を提供します。入力ステップの順番や、入力値から Incident を作成する業務フローは自動では提供されず、この Widget と server script が実装しています。</p>
+    </section>
+
+    <section aria-labelledby="widget">
+      <h2 id="widget"><code>index.js</code> — Widget とウィザードの制御</h2>
+      <p><a href="../src/lux/widgets/incident-producer/index.js">ソースを見る</a></p>
+      <h3>基盤として利用しているもの <span class="badge standard">標準</span></h3>
+      <ul>
+        <li><code>AIUXWidgetElement</code> を継承して AIUX Widget として動作。</li>
+        <li><code>@customElement</code> などのデコレーターで Widget のメタデータ、server script、アクセス条件を登録。</li>
+        <li><code>aiux-control-input</code> と <code>aiux-control-textarea</code> を読み込み、入力 UI と値変更イベントを利用。</li>
+        <li>Widget のサーバー接続を通じて <code>this.server.get(...)</code> を呼び出す。</li>
+      </ul>
+      <h3>この Widget が実装しているもの <span class="badge custom">独自</span></h3>
+      <ul>
+        <li><strong>状態:</strong> 短い説明、詳細、現在のステップ、検証エラー、送信状態、成功・失敗状態を保持。</li>
+        <li><strong>3 段階の流れ:</strong> 内容入力 → 詳細入力 → 送信前レビュー。Continue / Back 操作で段階を切り替える。</li>
+        <li><strong>クライアント検証:</strong> 短い説明が空なら次のステップへ進めない。</li>
+        <li><strong>確認:</strong> 入力した説明・詳細と、現在ユーザーを caller とすることを送信前に表示。</li>
+        <li><strong>送信:</strong> <code>action: 'createIncident'</code> と入力値をサーバーへ送り、応答に応じて成功またはエラーを表示。</li>
+        <li><strong>成功後:</strong> Incident 番号を示し、フォームを初期状態に戻す。</li>
+      </ul>
+      <p>進捗リストの現在ステップには <code>aria-current</code> を設定し、遷移後は見出しにフォーカスを移します。入力チェックは操作性のためのクライアント側チェックであり、セキュリティやデータ品質の最終保証はサーバー側で行います。</p>
+    </section>
+
+    <section aria-labelledby="server">
+      <h2 id="server"><code>server-script.js</code> — 検証とレコード作成</h2>
+      <p><a href="../src/lux/widgets/incident-producer/server-script.js">ソースを見る</a></p>
+      <h3>処理の順番 <span class="badge custom">独自</span></h3>
+      <ol>
+        <li><code>input.action</code> を確認し、<code>createIncident</code> 以外は処理しない。</li>
+        <li>入力を文字列として扱い、前後の空白を除去。短い説明を必須にし、短い説明は 160 文字、詳細は 4,000 文字までに制限。</li>
+        <li><code>GlideRecordSecure('incident')</code> を使い、<code>canCreate()</code> で作成権限を確認。</li>
+        <li>レコードを初期化し、<code>short_description</code>、<code>description</code>、<code>caller_id</code> を設定。caller は <code>gs.getUserID()</code> から取得。</li>
+        <li><code>insert()</code> 後、成功フラグ、sys_id、Incident 番号をクライアントへ返却。失敗時はエラー応答を返す。</li>
+      </ol>
+      <pre><code>Widget index.js
+  └─ this.server.get({ action, shortDescription, description })
+       └─ server-script.js
+            ├─ 入力検証
+            ├─ GlideRecordSecure('incident') + canCreate()
+            ├─ フィールド設定 + insert()
+            └─ created / sysId / number を返却</code></pre>
+      <p class="note">画面の必須チェックだけに依存せず、サーバー側でも同じ入力を検証します。作成権限は ServiceNow の ACL 評価に委ね、caller はブラウザーから渡された値ではなくサーバー上のログインユーザーから設定します。</p>
+    </section>
+
+    <section aria-labelledby="extension">
+      <h2 id="extension">入力項目を増やすときの変更箇所</h2>
+      <p>新しい Incident フィールドを追加するときは、表示だけでなく、検証から保存までを一続きで更新します。</p>
+      <ol>
+        <li><code>index.js</code> に状態を追加し、該当ステップに標準コントロールを配置して値変更イベントを接続。</li>
+        <li>必要ならステップ単位の入力検証と、送信前レビュー表示を追加。</li>
+        <li><code>this.server.get()</code> のリクエストに新しい値を追加。</li>
+        <li><code>server-script.js</code> にサーバー側の長さ・形式・許可値チェックを追加。</li>
+        <li>サーバー上で許可したフィールドだけを Incident に設定し、応答・エラー表示を調整。</li>
+      </ol>
+      <p>テーブル名や書き込み先フィールドをクライアント入力に任せず、許可対象は server script 側で固定します。フィールドの ACL や必須条件も ServiceNow 側の設定と合わせて確認してください。</p>
+    </section>
+
+    <section aria-labelledby="files">
+      <h2 id="files">関連ファイル</h2>
+      <ul class="file-list">
+        <li><a href="../src/lux/widgets/incident-producer/index.js"><code>src/lux/widgets/incident-producer/index.js</code></a> — Widget UI、ステップ状態、送信処理</li>
+        <li><a href="../src/lux/widgets/incident-producer/server-script.js"><code>src/lux/widgets/incident-producer/server-script.js</code></a> — サーバー検証、Incident 作成</li>
+        <li><a href="../src/lux/pages/incidents/new/page.js"><code>src/lux/pages/incidents/new/page.js</code></a> — Widget を配置するページ</li>
+        <li><a href="../src/lux/pages/incidents/page.js"><code>src/lux/pages/incidents/page.js</code></a> — 新規作成ページへの導線</li>
+      </ul>
+      <p>この検証では、ユーザー環境で Incident の挿入まで確認済みです。ソースの現在のフィールド制約や処理を変更した場合は、実環境でも権限・入力・保存結果を再確認してください。</p>
+    </section>
+  </main>
+  <footer>My First App · Incident Producer 技術メモ</footer>
+</body>
+</html>

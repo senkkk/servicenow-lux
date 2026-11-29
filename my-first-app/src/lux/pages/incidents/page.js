@@ -127,19 +127,24 @@ export default class IncidentsPage extends AIUXElement {
     } = this.loaderData || {};
 
     return html`
-      <div class="mx-auto flex max-w-7xl flex-col gap-6 p-4 lg:p-8">
-        <div class="flex flex-col gap-2">
-          <div class="aiux-badge aiux-badge-primary aiux-badge-outline">
-            ${i18n.getMessage('Example page')}
+      <div class="mx-auto flex max-w-7xl flex-col gap-6 p-3 sm:p-4 lg:p-8">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex flex-col gap-2">
+            <div class="aiux-badge aiux-badge-primary aiux-badge-outline">
+              ${i18n.getMessage('Example page')}
+            </div>
+            <h2 class="text-3xl font-bold tracking-tight">
+              ${i18n.getMessage('Incidents')}
+            </h2>
+            <p class="max-w-3xl">
+              ${i18n.getMessage(
+                'This page uses aiux-list-connected to render a ServiceNow incident list, with filter/view/sort state synced to the URL (and shortened to a tiny URL once it gets long).'
+              )}
+            </p>
           </div>
-          <h2 class="text-3xl font-bold tracking-tight">
-            ${i18n.getMessage('Incidents')}
-          </h2>
-          <p class="max-w-3xl">
-            ${i18n.getMessage(
-              'This page uses aiux-list-connected to render a ServiceNow incident list, with filter/view/sort state synced to the URL (and shortened to a tiny URL once it gets long).'
-            )}
-          </p>
+          <a class="aiux-btn aiux-btn-primary shrink-0" href="/incidents/new">
+            ${i18n.getMessage('Create incident')}
+          </a>
         </div>
         <section class="aiux-card border border-base-300 bg-base-100 shadow-sm">
           <div class="aiux-card-body p-6">
